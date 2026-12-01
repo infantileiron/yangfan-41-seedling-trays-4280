@@ -8,7 +8,7 @@ from src.business.profile import PROFILE
 from src.config.settings import Session, redis
 from src.models.run import Run
 from src.schemas.resources import run_view
-from src.services import datasets
+from src.services import datasets, models
 from src.services.audit import record
 
 WAKE_KEY = "workbench:wake"
@@ -33,7 +33,12 @@ def submit(body, actor):
         raise HTTPException(422, f"「{control['label']}」超出允许范围。")
     with Session.begin() as db:
         datasets.require(db, body.dataset_id)
-        run = Run(dataset_id=body.dataset_id, label=body.label, parameter=body.parameter, actor=actor)
+        models.ensure_baseline(db)
+        version = models.current_version(db)
+        if version is None:
+            raise HTTPException(503, "模型版本未就绪，请稍后再提交。")
+        run = Run(dataset_id=body.dataset_id, model_id=version.id, label=body.label,
+                  parameter=body.parameter, actor=actor)
         db.add(run)
         db.flush()
         record(db, actor, "run_queued", run.id)

@@ -17,3 +17,12 @@ class Stage(str, Enum):
 class Decision(str, Enum):
     APPROVE = "approve"
     HOLD = "hold"
+
+
+class ModelState(str, Enum):
+    CANDIDATE = "candidate"
+    ACTIVE = "active"
+    RETIRED = "retired"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    BLOCKED = "blocked"

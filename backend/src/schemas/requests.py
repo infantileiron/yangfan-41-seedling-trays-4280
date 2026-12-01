@@ -4,6 +4,8 @@ from typing import Annotated
 from src.constants.workflow import Decision
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+ModelLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+Batch = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 
 
 class Request(BaseModel):
@@ -24,6 +26,12 @@ class RunRequest(Request):
     dataset_id: Annotated[str, StringConstraints(min_length=36, max_length=36)]
     label: Name
     parameter: FiniteFloat
+
+
+class CandidateRequest(Request):
+    dataset_id: Annotated[str, StringConstraints(min_length=36, max_length=36)]
+    label: ModelLabel
+    blind_batches: Annotated[list[Batch], Field(min_length=1, max_length=200)]
 
 
 class ReviewRequest(Request):
