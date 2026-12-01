@@ -1,0 +1,184 @@
+{
+  "title": "葶芽苗圃·育苗穴盘起苗损耗预估",
+  "subtitle": "分苗种交接预计补苗数量和备用池额度不足的穴盘，复核后签发实际补苗。",
+  "team": "葶芽苗圃起苗组 · 11 人，每周把土球完整的幼苗移到周转盆",
+  "workflow": "育苗工记录托盘穴深、基质含水、根团紧实度和脱盘保温时长。起苗组原按相同损耗预配补苗，总量看似够而高风险穴盘常短苗。",
+  "pain_points": [
+    "湿度变化对松散根团影响明显，线性外推偏差大。",
+    "不同播种批不能作为同一份留出。",
+    "仅按总数备苗无法决定哪种规格先用备用盘。"
+  ],
+  "upstream": "穴盘号、作物、播种批分区、待起苗数、基质湿度、根团紧实度与历史实测损耗。",
+  "downstream": "分苗种交接预计补苗数量和备用池额度不足的穴盘，复核后签发实际补苗。",
+  "labels": {
+    "datasets": "穴盘起苗表",
+    "runs": "损耗估算任务",
+    "results": "按盘补苗预测",
+    "handoff": "按苗种备苗单",
+    "input": "穴盘历史 CSV",
+    "action": "树集成拟合"
+  },
+  "algorithm": "直方图梯度提升计数均值与保守补苗配额",
+  "method": "以训练穴盘的每苗损耗率为目标，在样本权重使用穴盘苗数，采用 HistGradientBoostingRegressor。留出批比较预测损耗数 MAE 与按总体历史损耗率的基线。以正向残差 80% 经验分位增加风险缓冲；按实际预计缺苗比例排序，从备用池以整株分配，缺额列待补。",
+  "seed_name": "葶芽苗圃_transplant-reserves_2026-11-29.csv",
+  "scenario": [
+    "06:45 交出 葶芽苗圃_transplant-reserves_2026-11-29.csv 与昨日损耗。",
+    "06:55 区分播种训练批、盲测批与今晨待起盘。",
+    "07:05 输入 24 株备用苗。",
+    "07:07 查看留出 MAE 和残差缓冲。",
+    "07:15 核对高损耗盘和未覆盖苗数。",
+    "07:25 按苗种签发补苗计划。"
+  ],
+  "columns": [
+    {
+      "key": "sample_id",
+      "label": "记录编号",
+      "type": "text",
+      "choices": null,
+      "optional": false
+    },
+    {
+      "key": "split",
+      "label": "用途",
+      "type": "text",
+      "choices": [
+        "训练",
+        "留出",
+        "待处理"
+      ],
+      "optional": false
+    },
+    {
+      "key": "batch",
+      "label": "播种批号",
+      "type": "text",
+      "choices": null,
+      "optional": false
+    },
+    {
+      "key": "crop",
+      "label": "苗种",
+      "type": "text",
+      "choices": [
+        "鼠尾草",
+        "矮牵牛",
+        "百日菊"
+      ],
+      "optional": false
+    },
+    {
+      "key": "plants",
+      "label": "待起株数",
+      "type": "number",
+      "min": 8,
+      "max": 128,
+      "optional": false
+    },
+    {
+      "key": "depth",
+      "label": "孔穴深度 mm",
+      "type": "number",
+      "min": 10,
+      "max": 100,
+      "optional": false
+    },
+    {
+      "key": "moisture",
+      "label": "基质相对湿度",
+      "type": "number",
+      "min": 0,
+      "max": 100,
+      "optional": false
+    },
+    {
+      "key": "root",
+      "label": "根团紧实度",
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "optional": false
+    },
+    {
+      "key": "minutes",
+      "label": "移出保温时长 min",
+      "type": "number",
+      "min": 0,
+      "max": 120,
+      "optional": false
+    },
+    {
+      "key": "loss",
+      "label": "实测损耗株数",
+      "type": "number",
+      "min": 0,
+      "max": 128,
+      "optional": true
+    }
+  ],
+  "parameter": {
+    "key": "reserve",
+    "label": "总备用苗额度",
+    "default": 24,
+    "min": 1,
+    "max": 150,
+    "step": 1,
+    "description": "按待补比例顺序分配，未覆盖部分送班长补排。"
+  },
+  "result_columns": [
+    {
+      "key": "sample_id",
+      "label": "记录编号"
+    },
+    {
+      "key": "crop",
+      "label": "苗种"
+    },
+    {
+      "key": "predicted",
+      "label": "拟合损耗"
+    },
+    {
+      "key": "needed",
+      "label": "计划补苗"
+    },
+    {
+      "key": "allocated",
+      "label": "已配株数"
+    },
+    {
+      "key": "decision",
+      "label": "盘号处置"
+    }
+  ],
+  "chart": {
+    "key": "predicted",
+    "label": "拟合损耗"
+  },
+  "verification": {
+    "path": "/api/domain/transplant-reserves/{run_id}",
+    "assertions": [
+      {
+        "sample_id": "TY-P01",
+        "key": "decision",
+        "value": "已配"
+      },
+      {
+        "sample_id": "TY-P02",
+        "key": "crop",
+        "value": "矮牵牛"
+      },
+      {
+        "sample_id": "TY-P01",
+        "key": "predicted",
+        "min": 10,
+        "max": 22
+      },
+      {
+        "sample_id": "TY-P06",
+        "key": "predicted",
+        "min": 0,
+        "max": 5
+      }
+    ]
+  }
+}
